@@ -1,0 +1,293 @@
+:root {
+  color-scheme: dark;
+  --ink: #fff;
+  --ink-soft: #d3dee6;
+  --tint: rgb(13 24 36 / .62);
+  --edge: rgb(255 255 255 / .24);
+  --kiai: #f3b944;
+  --needle: #ff5d52;
+  /* 背景画像がない曲と再生前に見せる色面。ガラスの透けを見せるため、明暗差をつけている */
+  --default-scene:
+    radial-gradient(60vmax 50vmax at 82% 12%, #d98a3d 0, transparent 70%),
+    radial-gradient(55vmax 55vmax at 12% 78%, #1c8a8f 0, transparent 70%),
+    radial-gradient(45vmax 40vmax at 62% 95%, #a8434f 0, transparent 70%),
+    #16344a;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: #16344a;
+  color: var(--ink);
+  font: 16px/1.5 Bahnschrift, "DIN Alternate", "Avenir Next", "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+h1, h2, p, ul { margin: 0; padding: 0; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--kiai); outline-offset: 3px; }
+
+/* 背景 */
+#backdrop, .scene { position: fixed; inset: 0; overflow: hidden; background: var(--default-scene); }
+#backdrop { z-index: -1; }
+#backdrop::after { content: ""; position: absolute; inset: 0; background: rgb(8 14 22 / .2); }
+.scene { position: absolute; opacity: 0; transition: opacity .9s; }
+.scene.visible { opacity: 1; }
+.scene img, .scene video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scene video { opacity: 0; transition: opacity .5s; }
+.scene video.visible { opacity: 1; }
+
+/* ガラス */
+.glass {
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  background: var(--tint);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 18px 48px rgb(0 0 0 / .32);
+}
+
+main {
+  display: grid;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 16px 16px;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 16px;
+}
+/* 縮小中は1画面ぶんの高さを確保し、リストを下へ送って背景の動画を見せる */
+.mini .stage { min-height: 100svh; }
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 22px;
+}
+h1 { font-size: 20px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.filters label { display: flex; gap: 8px; align-items: center; min-height: 36px; white-space: nowrap; }
+.filters input { width: 18px; height: 18px; margin: 0; }
+select {
+  padding: 6px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: rgb(13 24 36 / .55);
+  color: inherit;
+  font: inherit;
+}
+input { accent-color: var(--kiai); }
+
+/* プレーヤー */
+.player {
+  display: grid;
+  grid-template-columns: clamp(200px, 30cqi, 320px) minmax(0, 1fr);
+  gap: 18px 26px;
+  padding: 22px;
+}
+.timeline, .controls, .info { grid-column: 1 / -1; }
+
+/* 枠は常に16:9。画像はどんな比率でも、切り取らず枠内に収める */
+.art { position: relative; aspect-ratio: 16 / 9; }
+.art:has([hidden]) { border-radius: 12px; background: rgb(255 255 255 / .07); }
+#cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+
+/* 高さは画像の枠に合わせる。曲名の長さでは変わらない */
+.song {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  height: 0;
+  min-height: 100%;
+  overflow: hidden;
+}
+#title {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  font-size: clamp(22px, 3.6cqi, 36px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+#artist { margin-top: 4px; font-size: 18px; }
+#original, #credit { color: var(--ink-soft); font-size: 14px; }
+#original, #credit, #next-song { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#original, #credit { flex: none; }
+#original:empty { display: none; }
+#credit { margin-top: 6px; }
+#page { margin-left: 10px; }
+
+/* ダイヤル（再生位置） */
+.dial { position: relative; height: 62px; }
+.face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: rgb(255 255 255 / .1);
+  pointer-events: none;
+}
+#scale { position: absolute; inset: 0; }
+#scale line { stroke: var(--ink); }
+#scale .minor { opacity: .55; }
+#scale .major { stroke-width: 2; }
+#scale .kiai { fill: var(--kiai); opacity: .5; }
+#scale text { fill: var(--ink); font-size: 15px; text-anchor: middle; }
+#needle { position: absolute; top: 0; bottom: 0; left: 0; width: 4px; margin-left: -2px; background: var(--needle); box-shadow: 0 0 0 1px rgb(0 0 0 / .35); }
+#seek { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#seek:disabled { cursor: default; }
+#seek:focus-visible + .face { outline: 3px solid var(--kiai); outline-offset: 3px; }
+.under-dial { display: flex; justify-content: space-between; gap: 16px; min-height: 21px; margin-top: 6px; color: var(--ink-soft); font-size: 14px; }
+#time { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* 操作 */
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+button {
+  min-height: 46px;
+  padding: 8px 20px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: rgb(255 255 255 / .12);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: rgb(255 255 255 / .22); }
+button:disabled { opacity: .55; cursor: default; }
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+}
+.icon svg { width: 24px; height: 24px; fill: currentColor; }
+.line { border-color: transparent; background: transparent; }
+.line svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#size { margin-right: -11px; }
+.primary { width: 58px; height: 58px; }
+.primary svg { width: 30px; height: 30px; }
+.primary, .primary:hover:not(:disabled) { border-color: transparent; background: #fff; color: #102131; }
+
+/* 読み込み中は、再生ボタンの周りかリストの画像の上で輪を回す */
+.loading #play, #queue-list .loading .row-thumb { position: relative; }
+.loading #play::after, #queue-list .loading .row-thumb::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 3px solid transparent;
+  border-top-color: var(--kiai);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+#queue-list .loading .row-thumb::after { inset: 0; width: 32px; height: 32px; margin: auto; }
+@keyframes spin { to { rotate: 1turn; } }
+.volume { display: flex; gap: 10px; align-items: center; margin-left: auto; }
+
+/* お知らせがあるときは、次の曲の代わりに同じ行へ出す */
+.info { min-height: 24px; color: var(--ink-soft); }
+#status { color: var(--ink); }
+#status:not(:empty) + #next { display: none; }
+/* 曲名だけを省略し、読み込み状況は常に見せる */
+#next { display: flex; gap: 8px; }
+#next-song { color: var(--ink); }
+#next-label, #next-state { flex: none; }
+
+/* 譜面リストとフッター */
+#queue { padding: 20px 22px; }
+#queue h2 { margin-bottom: 6px; font-size: 18px; }
+#queue-list { position: relative; max-height: max(300px, 62svh); margin: 0 -10px; overflow-y: auto; list-style: none; scrollbar-color: rgb(255 255 255 / .4) transparent; scrollbar-width: thin; }
+#queue-list li { display: flex; gap: 4px; align-items: center; border-radius: 12px; }
+#queue-list li:hover { background: rgb(255 255 255 / .1); }
+#queue-list .current, #queue-list .current:hover { background: rgb(255 255 255 / .18); }
+.row-play, .row-play:hover:not(:disabled) {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 128px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.row-play:focus-visible { outline-offset: -3px; }
+.row-thumb { position: relative; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 8px; background: rgb(255 255 255 / .1); }
+.row-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.row-image:not([src]) { visibility: hidden; }
+.row-length {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / .78);
+  font-size: 12px;
+}
+.row-length:empty { display: none; }
+.row-text { display: grid; }
+.row-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-artist, .row-mapper, .row-state { color: var(--ink-soft); font-size: 14px; }
+.current .row-state { color: var(--kiai); }
+
+footer { padding: 14px 22px; color: var(--ink-soft); font-size: 14px; }
+
+/* 縮小表示 */
+.mini .player { grid-template-columns: 107px minmax(0, 1fr) auto; gap: 10px 16px; padding: 12px 16px; }
+.mini .controls { grid-area: 1 / 3; flex-wrap: nowrap; gap: 8px; }
+.mini .timeline { grid-area: 2 / 1 / auto / -1; }
+.mini .volume { font-size: 0; gap: 0; }
+.mini .volume input { width: 90px; }
+.mini .primary { width: 46px; height: 46px; }
+.mini .song { justify-content: center; }
+.mini #title { font-size: 18px; -webkit-line-clamp: 1; }
+.mini #artist { overflow: hidden; margin: 0; color: var(--ink-soft); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.mini .dial { height: 14px; }
+.mini .face { border-radius: 7px; }
+.mini :is(#original, #credit, .under-dial, #scale line, #scale text, #next) { display: none; }
+.mini .info { min-height: 0; }
+.mini .info:has(#status:empty) { display: none; }
+
+@container (max-width: 620px) {
+  .player { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; }
+  .art { max-height: 26svh; }
+  .song { height: 134px; min-height: 0; justify-content: flex-start; }
+  .volume { flex: 1; }
+  .volume input { flex: 1; min-width: 0; }
+  .row-play, .row-play:hover:not(:disabled) { grid-template-columns: 112px minmax(0, 1fr); }
+  .row-play { position: relative; }
+  /* 幅が足りないので、状態は制作者名の代わりに同じ位置へ出す */
+  .row-state { position: absolute; left: 136px; bottom: 8px; }
+  .row-play:has(.row-state:not(:empty)) .row-mapper { visibility: hidden; }
+  .mini .player { grid-template-columns: 80px minmax(0, 1fr); gap: 10px 12px; padding: 12px; }
+  .mini .song { height: 0; min-height: 100%; }
+  .mini .controls { grid-area: 2 / 1 / auto / -1; }
+  .mini .timeline { grid-row: 3; }
+  header { padding: 12px 16px; }
+  .filters { display: grid; grid-template-columns: auto auto; gap: 2px 16px; width: 100%; font-size: 14px; }
+  .filters select { flex: 1; min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene, .scene video { transition: none; }
+  .loading #play::after, #queue-list .loading .row-thumb::after { animation-duration: 4s; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --tint: rgb(13 24 36 / .94); }
+}

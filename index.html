@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Only this site's own scripts and styles may run; media comes from memory (blob:) -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob: data:; media-src blob:; connect-src https:; base-uri 'none'; form-action 'none'"
+    />
+    <title>osu! latest radio</title>
+    <meta
+      name="description"
+      content="A radio that plays songs from the newest osu! beatmaps, back to back."
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="backdrop" aria-hidden="true"></div>
+
+    <main>
+      <div class="stage">
+        <header class="glass">
+          <h1>osu! latest radio</h1>
+          <form class="filters" aria-label="Song selection">
+            <label
+              >Songs
+              <select id="source">
+                <option value="ranked">Ranked</option>
+                <option value="loved">Loved</option>
+                <option value="leaderboard">Has Leaderboard</option>
+                <option value="all">All uploads</option>
+              </select>
+            </label>
+            <label
+              >Mode
+              <select id="mode">
+                <option value="">All</option>
+                <option value="0">osu!</option>
+                <option value="1">osu!taiko</option>
+                <option value="2">osu!catch</option>
+                <option value="3">osu!mania</option>
+              </select>
+            </label>
+            <label title="Only songs licensed for use in osu!"
+              ><input type="checkbox" id="featured" checked /> Featured Artists
+              only</label
+            >
+            <label title="Uses more data"
+              ><input type="checkbox" id="video" checked /> Background
+              video</label
+            >
+          </form>
+        </header>
+
+        <section id="player" class="player glass" aria-label="Player">
+          <div class="art"><img id="cover" alt="" hidden /></div>
+          <div class="song">
+            <h2 id="title">Nothing playing yet</h2>
+            <p id="artist">
+              Press play to hear songs from the newest beatmaps.
+            </p>
+            <p id="original"></p>
+            <p id="credit" hidden>
+              <span id="mapper"></span>
+              <a id="page" target="_blank" rel="noopener noreferrer"
+                >Open beatmap page</a
+              >
+            </p>
+          </div>
+
+          <div class="timeline">
+            <div class="dial">
+              <input
+                type="range"
+                id="seek"
+                min="0"
+                max="1"
+                step="0.1"
+                value="0"
+                aria-label="Playback position"
+                disabled
+              />
+              <div class="face" aria-hidden="true">
+                <svg id="scale" width="100%" height="100%"></svg>
+                <div id="needle"></div>
+              </div>
+            </div>
+            <p class="under-dial">
+              <span id="time"></span><span id="kiai-note"></span>
+            </p>
+          </div>
+
+          <div class="controls">
+            <button
+              type="button"
+              id="previous"
+              class="icon"
+              title="Previous song"
+              aria-label="Previous song"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 5h2.5v14H6zM19 5v14L9 12z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="play"
+              class="icon primary"
+              title="Play"
+              aria-label="Play"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 4.5v15l12.5-7.5z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="skip"
+              class="icon"
+              title="Next song"
+              aria-label="Next song"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M15.5 5H18v14h-2.5zM5 5v14l10-7z" />
+              </svg>
+            </button>
+            <button type="button" id="retry" hidden>Try again</button>
+            <label class="volume"
+              >Volume
+              <input type="range" id="volume" min="0" max="1" step="0.01"
+            /></label>
+            <button
+              type="button"
+              id="size"
+              class="icon line"
+              title="Minimize player"
+              aria-label="Minimize player"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 15l6-6 6 6" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="info">
+            <p id="status" role="status"></p>
+            <p id="next">
+              <span id="next-label"></span> <strong id="next-song"></strong>
+              <span id="next-state"></span>
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <section id="queue" class="glass" hidden>
+        <h2>Newest beatmaps</h2>
+        <ul id="queue-list"></ul>
+        <template id="queue-row">
+          <li>
+            <button type="button" class="row-play">
+              <span class="row-thumb"
+                ><img class="row-image" alt="" /><span class="row-length"></span
+              ></span>
+              <span class="row-text">
+                <span class="row-title"></span>
+                <span class="row-artist"></span>
+                <span class="row-mapper"></span>
+              </span>
+              <span class="row-state"></span>
+            </button>
+            <a
+              class="row-link icon line"
+              title="Open beatmap page"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 6H6v12h12v-4M13 5h6v6M19 5l-8 8" />
+              </svg>
+            </a>
+          </li>
+        </template>
+      </section>
+
+      <footer class="glass">
+        Songs are downloaded from
+        <a href="https://osu.direct/" target="_blank" rel="noopener noreferrer"
+          >osu.direct</a
+        >
+        (<a
+          href="https://osu.direct/tos"
+          target="_blank"
+          rel="noopener noreferrer"
+          >terms</a
+        >). This site is not affiliated with osu! or osu.direct. Your settings
+        are kept in a cookie on this device, and nothing is used for tracking.
+      </footer>
+    </main>
+    <audio id="audio" preload="auto"></audio>
+    <script src="osz.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
